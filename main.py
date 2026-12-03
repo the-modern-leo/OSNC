@@ -1,7 +1,6 @@
 import asyncio
 from app.WebHandler import app
 
-
 async def main():
     app.listen(8080)
     await asyncio.Event().wait()

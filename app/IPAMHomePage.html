@@ -28,6 +28,7 @@
                 </span>
                 {% end %}
                 <h4 class="mb-0 uppercase" style="letter-spacing: 2px; color: var(--cp-blue);">{{ parent_item['ip'] }}</h4>
+                <button type="button" class="btn btn-primary btn-sm ms-3" id="editParentBtn" style="padding: 4px 16px;" data-address="{{ parent_item['ip'] }}" data-kind="{% if parent_item.get('is_container') %}container{% else %}subnet{% end %}" data-comments="{{ parent_item['comments'] }}" data-tags="{{ ', '.join(parent_item.get('tags', [])) }}" data-location="{{ parent_item['location'] }}" data-svi="{{ parent_item['SVI'] }}">EDIT</button>
             </div>
             {% end %}
             {% end %}
@@ -65,24 +66,27 @@
                             {% if is_ip_view %}
                                 <th onclick="sortTable(1)" style="cursor: pointer;">IP ADDRESS <span class="sort-icon"></span></th>
                                 <th onclick="sortTable(2)" style="cursor: pointer;">COMMENTS <span class="sort-icon"></span></th>
+                                <th onclick="sortTable(3)" style="cursor: pointer;">TAGS <span class="sort-icon"></span></th>
                             {% else %}
                                 <th onclick="sortTable(1)" style="cursor: pointer;">NETWORK ADDRESS <span class="sort-icon"></span></th>
                                 <th onclick="sortTable(2)" style="cursor: pointer;">COMMENTS <span class="sort-icon"></span></th>
-                                <th onclick="sortTable(3)" style="cursor: pointer;">PHYSICAL LOCATION <span class="sort-icon"></span></th>
-                                <th onclick="sortTable(4)" style="cursor: pointer;">SVI LOCATION <span class="sort-icon"></span></th>
+                                <th onclick="sortTable(3)" style="cursor: pointer;">Physical Site <span class="sort-icon"></span></th>
+                                <th onclick="sortTable(4)" style="cursor: pointer;">SVI <span class="sort-icon"></span></th>
+                                <th onclick="sortTable(5)" style="cursor: pointer;">TAGS <span class="sort-icon"></span></th>
                             {% end %}
                         </tr>
                     </thead>
                     <tbody id="ipamTableBody">
                         {% if items %}
                             {% for item in items %}
-                            <tr>
+                            <tr data-kind="{% if is_ip_view %}ip{% elif item.get('is_container') %}container{% else %}subnet{% end %}" data-comments="{{ item['comments'] }}" data-tags="{{ ', '.join(item.get('tags', [])) }}"{% if not is_ip_view %} data-location="{{ item['location'] }}" data-svi="{{ item['SVI'] }}"{% end %}>
                                 <td>
                                     <input type="checkbox" class="form-check-input row-checkbox" value="{{ item['ip'] }}">
                                 </td>
                                 {% if is_ip_view %}
                                     <td class="fw-bold" style="color: var(--cp-blue);">{{ item['ip'] }}</td>
                                     <td>{{ item['comments'] }}</td>
+                                    <td>{{ ', '.join(item.get('tags', [])) }}</td>
                                 {% else %}
                                     <td class="fw-bold">
                                         {% if item.get('is_container') %}
@@ -103,13 +107,14 @@
                                     </td>
                                     <td>{{ item['comments'] }}</td>
                                     <td class="uppercase" style="font-size: 0.85rem;">{{ item['location'] }}</td>
-                                    <td class="uppercase" style="font-size: 0.85rem;">{{ item['svi'] }}</td>
+                                    <td class="uppercase" style="font-size: 0.85rem;">{{ item['SVI'] }}</td>
+                                    <td>{{ ', '.join(item.get('tags', [])) }}</td>
                                 {% end %}
                             </tr>
                             {% end %}
                         {% else %}
                         <tr>
-                            <td colspan="{% if is_ip_view %}3{% else %}5{% end %}" class="text-center py-5 text-muted">
+                            <td colspan="{% if is_ip_view %}4{% else %}6{% end %}" class="text-center py-5 text-muted">
                                 {% if parent_network %}
                                 <span style="letter-spacing: 3px; font-weight: 600;">// NO SUBNETS DETECTED WITHIN {{ parent_network }} //</span>
                                 {% else %}
@@ -122,6 +127,29 @@
                 </table>
             </div>
         </div>
+    </div>
+  </div>
+
+  <style>
+    .gateway-options { position: absolute; top: 100%; left: 0; right: 0; z-index: 1060; max-height: 220px; overflow-y: auto; background: var(--cp-dark); border: 1px solid var(--cp-blue); margin-top: 2px; }
+    .gateway-option, .gateway-option-empty { padding: 6px 12px; font-family: monospace; font-size: 0.85rem; color: var(--cp-text); }
+    .gateway-option { cursor: pointer; }
+    .gateway-option.active, .gateway-option:hover { background: rgba(0, 240, 255, 0.15); color: var(--cp-blue); }
+    .gateway-option-empty { color: var(--cp-yellow); letter-spacing: 2px; font-size: 0.7rem; }
+    .ipam-notice { position: fixed; inset: 0; background: rgba(5, 5, 15, 0.75); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+    .ipam-notice-box { background-color: var(--cp-dark); border: 2px solid var(--cp-blue); box-shadow: 0 0 20px rgba(0, 240, 255, 0.4); padding: 24px; min-width: 320px; max-width: 480px; text-align: center; }
+    .ipam-notice-box.is-error { border-color: var(--cp-pink); box-shadow: 0 0 20px rgba(255, 0, 127, 0.4); }
+    .ipam-notice-title { color: var(--cp-yellow); text-transform: uppercase; letter-spacing: 2px; font-weight: 600; margin-bottom: 14px; }
+    .ipam-notice-box.is-error .ipam-notice-title { color: var(--cp-pink); }
+    .ipam-notice-message { color: var(--cp-blue); letter-spacing: 1px; margin-bottom: 20px; word-break: break-word; }
+  </style>
+
+  <!-- Cyberpunk notification popup -->
+  <div class="ipam-notice d-none" id="ipamNotice" role="alertdialog" aria-live="assertive" aria-labelledby="ipamNoticeTitle">
+    <div class="ipam-notice-box" id="ipamNoticeBox">
+      <div class="ipam-notice-title" id="ipamNoticeTitle">// SYSTEM NOTIFICATION //</div>
+      <div class="ipam-notice-message" id="ipamNoticeMessage"></div>
+      <button type="button" class="btn btn-cyber" id="ipamNoticeClose" style="padding: 6px 25px; clip-path: none;">ACKNOWLEDGE</button>
     </div>
   </div>
 
@@ -154,19 +182,47 @@
               <div class="invalid-feedback" id="ipAddressError">// INVALID IP ADDRESS FORMAT //</div>
             </div>
             <div class="mb-4" id="defaultGatewayGroup">
-              <label for="defaultGateway" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Default Gateway</label>
-              <input type="text" class="form-control" id="defaultGateway" name="default_gateway" placeholder="e.g. 192.168.1.1">
+              <div class="row g-3">
+                <div class="col-md-8">
+                  <label for="defaultGateway" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Default Gateway</label>
+                  <div class="position-relative">
+                    <input type="text" class="form-control" id="defaultGateway" name="default_gateway" placeholder="Search hosts in subnet..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="gatewayOptions">
+                    <div id="gatewayOptions" class="gateway-options d-none" role="listbox"></div>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <label for="addSviInput" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">SVI</label>
+                  <select class="form-select form-control" id="addSviInput" name="svi_location">
+                    <option value="" selected disabled>Select SVI...</option>
+                    {% for loc in SVIs %}
+                    <option value="{{ loc }}">{{ loc }}</option>
+                    {% end %}
+                  </select>
+                  <div class="invalid-feedback" id="addSviError" style="display: none;"></div>
+                </div>
+              </div>
+              <div class="form-text" id="gatewayHint"></div>
+              <div class="invalid-feedback" id="defaultGatewayError" style="display: none;"></div>
+              <div class="form-check mt-2">
+                <input type="checkbox" class="form-check-input" id="fhrp" name="fhrp">
+                <label class="form-check-label" for="fhrp">FHRP</label>
+              </div>
+              <button type="button" class="btn btn-cyber mt-2 d-none" id="openFhrpBtn" style="padding: 6px 15px; clip-path: none;">CONFIGURE FHRP</button>
             </div>
             <div class="mb-4">
               <label for="comments" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Comments</label>
               <input type="text" class="form-control" id="comments" name="comments" placeholder="Node description...">
             </div>
-            <div class="row">
-              <div class="col-md-6 mb-4">
-                <label for="physicalLocation" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Physical Location</label>
-                <select class="form-select form-control" id="physicalLocation" name="physical_location" onchange="handleLocationSelect(this, 'newPhysicalLocationGroup')">
+            <div class="mb-4">
+              <label for="tags" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Tags (optional)</label>
+              <input type="text" class="form-control" id="tags" name="tags" placeholder="Comma-separated tags...">
+            </div>
+            <div class="row" id="addLocationRow">
+              <div class="col-12 mb-4">
+                <label for="physicalLocation" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Physical Site</label>
+                <select class="form-select form-control" id="physicalLocation" name="physical_site" onchange="handleLocationSelect(this, 'newPhysicalLocationGroup')">
                   <option selected disabled>Select Location...</option>
-                  {% for loc in physical_locations %}
+                  {% for loc in physical_sites %}
                   <option value="{{ loc }}">{{ loc }}</option>
                   {% end %}
                   <option value="__new__">+ CREATE NEW LOCATION...</option>
@@ -176,26 +232,12 @@
                   <button type="button" class="btn btn-cyber" style="padding: 6px 15px; clip-path: none;" onclick="confirmNewLocation('physicalLocation', 'newPhysicalLocationInput', 'newPhysicalLocationGroup')">ADD</button>
                 </div>
               </div>
-              <div class="col-md-6 mb-4">
-                <label for="sviLocation" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">SVI Location</label>
-                <select class="form-select form-control" id="sviLocation" name="svi_location" onchange="handleLocationSelect(this, 'newSviLocationGroup')">
-                  <option selected disabled>Select SVI...</option>
-                  {% for loc in svi_locations %}
-                  <option value="{{ loc }}">{{ loc }}</option>
-                  {% end %}
-                  <option value="__new__">+ CREATE NEW SVI...</option>
-                </select>
-                <div class="input-group mt-2 d-none" id="newSviLocationGroup">
-                  <input type="text" class="form-control" id="newSviLocationInput" placeholder="New SVI name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmNewLocation('sviLocation', 'newSviLocationInput', 'newSviLocationGroup');}">
-                  <button type="button" class="btn btn-cyber" style="padding: 6px 15px; clip-path: none;" onclick="confirmNewLocation('sviLocation', 'newSviLocationInput', 'newSviLocationGroup')">ADD</button>
-                </div>
-              </div>
             </div>
             <div class="mb-4">
-              <label for="subnetType" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Subnet Type</label>
-              <select class="form-select form-control" id="subnetType" name="subnet_type">
-                <option selected disabled>Select Type...</option>
-                {% for stype in subnet_types %}
+              <label for="subnetType" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Data Classification</label>
+              <select class="form-select form-control" id="subnetType" name="data_clasification">
+                <option selected disabled>Select Classification...</option>
+                {% for stype in data_clasifications %}
                 <option value="{{ stype }}">{{ stype }}</option>
                 {% end %}
               </select>
@@ -205,9 +247,9 @@
                 <span>Prefix Size</span>
                 <span id="sliderValue" style="color: var(--cp-yellow);">/24</span>
               </label>
-              <input type="range" class="form-range" min="1" max="32" step="1" id="sizeSlider" name="prefix_size" value="24" oninput="updateNetworkDetails()">
+              <input type="range" class="form-range" min="1" max="32" step="1" id="sizeSlider" name="prefix_size" value="24" oninput="updateNetworkDetails(); refreshGatewayOptions();">
               
-              <div class="mt-3 p-3" style="background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.3); position: relative; overflow: hidden;">
+              <div id="networkDetails" class="mt-3 p-3" style="background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.3); position: relative; overflow: hidden;">
                 <div style="position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--cp-blue);"></div>
                 
                 <div class="row g-2" style="font-size: 0.7rem; letter-spacing: 0.5px;">
@@ -288,6 +330,121 @@
     </div>
   </div>
 
+  <template id="sviOptionsTemplate">
+    <option value="" selected disabled>Select SVI...</option>
+    {% for loc in SVIs %}
+    <option value="{{ loc }}">{{ loc }}</option>
+    {% end %}
+  </template>
+
+  <!-- FHRP Backup Gateways Modal -->
+  <div class="modal fade" id="fhrpModal" tabindex="-1" aria-labelledby="fhrpModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="fhrpModalLabel">// FHRP BACKUP GATEWAYS //</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div id="backupGatewayGroup">
+            <div id="backupGatewayList"></div>
+            <button type="button" class="btn btn-cyber" id="addBackupGatewayBtn" style="padding: 6px 15px; clip-path: none;">+ ADD BACKUP GATEWAY 1</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-cyber" data-bs-dismiss="modal">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modify IPAM item modal -->
+  <div class="modal fade" id="modifyIpModal" tabindex="-1" aria-labelledby="modifyIpModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modifyIpModalLabel">// MODIFY NODE //</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form id="modifyIpForm">
+            <div class="mb-4">
+              <span class="form-label uppercase">Address</span>
+              <div id="modifyAddress"></div>
+            </div>
+            <div class="mb-4">
+              <label for="modifyComments" class="form-label uppercase">Comments</label>
+              <input type="text" class="form-control" id="modifyComments" name="comments">
+            </div>
+            <div class="mb-4">
+              <label for="modifyTags" class="form-label uppercase">Tags (comma-separated)</label>
+              <input type="text" class="form-control" id="modifyTags" name="tags">
+            </div>
+            <div class="mb-4">
+              <label for="modifySubnetType" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Data Classification</label>
+              <select class="form-select form-control" id="modifySubnetType" name="data_clasification">
+                <option value="" disabled>Select Classification...</option>
+                {% for stype in data_clasifications %}
+                <option value="{{ stype }}">{{ stype }}</option>
+                {% end %}
+              </select>
+            </div>
+            <div class="mb-4 d-none" id="modifyFhrpGroup">
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="modifyFhrp" name="fhrp" disabled>
+                <label class="form-check-label uppercase" for="modifyFhrp" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">FHRP</label>
+              </div>
+              <button type="button" class="btn btn-cyber d-none" id="modifyOpenFhrpBtn" style="padding: 6px 15px; clip-path: none;">CONFIGURE FHRP</button>
+            </div>
+            <div id="modifyNetworkFields">
+              <div class="mb-4">
+                <label for="modifyLocation" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Physical Site</label>
+                <select class="form-select form-control" id="modifyLocation" name="physical_site" onchange="handleLocationSelect(this, 'modifyNewPhysicalLocationGroup')">
+                  <option value="" disabled>Select Location...</option>
+                  {% for loc in physical_sites %}
+                  <option value="{{ loc }}">{{ loc }}</option>
+                  {% end %}
+                  <option value="__new__">+ CREATE NEW LOCATION...</option>
+                </select>
+                <div class="input-group mt-2 d-none" id="modifyNewPhysicalLocationGroup">
+                  <input type="text" class="form-control" id="modifyNewPhysicalLocationInput" placeholder="New location name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmNewLocation('modifyLocation', 'modifyNewPhysicalLocationInput', 'modifyNewPhysicalLocationGroup');}">
+                  <button type="button" class="btn btn-cyber" style="padding: 6px 15px; clip-path: none;" onclick="confirmNewLocation('modifyLocation', 'modifyNewPhysicalLocationInput', 'modifyNewPhysicalLocationGroup')">ADD</button>
+                </div>
+              </div>
+              <div class="mb-4">
+                <label for="modifySvi" class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">SVI</label>
+                <select class="form-select form-control" id="modifySvi" name="svi_location" onchange="handleLocationSelect(this, 'modifyNewSviLocationGroup')">
+                  <option value="" disabled>Select SVI...</option>
+                  {% for loc in SVIs %}
+                  <option value="{{ loc }}">{{ loc }}</option>
+                  {% end %}
+                  <option value="__new__">+ CREATE NEW SVI...</option>
+                </select>
+                <div class="input-group mt-2 d-none" id="modifyNewSviLocationGroup">
+                  <input type="text" class="form-control" id="modifyNewSviLocationInput" placeholder="New SVI name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmNewLocation('modifySvi', 'modifyNewSviLocationInput', 'modifyNewSviLocationGroup');}">
+                  <button type="button" class="btn btn-cyber" style="padding: 6px 15px; clip-path: none;" onclick="confirmNewLocation('modifySvi', 'modifyNewSviLocationInput', 'modifyNewSviLocationGroup')">ADD</button>
+                </div>
+              </div>
+            </div>
+            <div class="mb-4 d-none" id="modifyPrefixGroup">
+              <label for="modifyPrefix" class="form-label d-flex justify-content-between uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">
+                <span>Prefix Size</span>
+                <span id="modifyPrefixValue" style="color: var(--cp-yellow);"></span>
+              </label>
+              <input type="range" class="form-range" id="modifyPrefix" name="prefix_size" min="0" max="32" step="1" disabled oninput="updateNetworkDetails(true)">
+              <div id="modifyNetworkDetails"></div>
+            </div>
+            <div id="modifyError" class="text-danger" role="alert" hidden></div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Abort</button>
+          <button type="submit" form="modifyIpForm" id="modifySaveBtn" class="btn btn-cyber">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     // --- Dynamic Location/SVI Creation Logic ---
     function handleLocationSelect(selectEl, groupId) {
@@ -330,6 +487,32 @@
         group.classList.add('d-none');
     }
 
+    function setLocationOption(selectId, groupId, value) {
+        const select = document.getElementById(selectId);
+        const group = document.getElementById(groupId);
+        group.classList.add('d-none');
+        if (value && !Array.from(select.options).some(opt => opt.value === value)) {
+            const newOption = document.createElement('option');
+            newOption.value = value;
+            newOption.textContent = value;
+            select.insertBefore(newOption, select.querySelector('option[value="__new__"]'));
+        }
+        select.value = value || '';
+    }
+
+    function setContainerLocationOptions(isContainer) {
+        document.getElementById('addLocationRow').classList.toggle('d-none', isContainer);
+        const physicalSelect = document.getElementById('physicalLocation');
+        physicalSelect.disabled = isContainer;
+        const addSviInput = document.getElementById('addSviInput');
+        addSviInput.disabled = isContainer;
+        if (isContainer) addSviInput.selectedIndex = 0;
+        if (isContainer) {
+            physicalSelect.selectedIndex = 0;
+            document.getElementById('newPhysicalLocationGroup').classList.add('d-none');
+        }
+    }
+
     function isValidIPv4(ip) {
         const ipRegex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
         const match = ip.match(ipRegex);
@@ -340,13 +523,20 @@
         });
     }
 
-    function updateNetworkDetails() {
-        const ipInput = document.getElementById('ipAddress').value.trim();
-        const prefix = parseInt(document.getElementById('sizeSlider').value);
+    const modifyNetworkDetails = document.getElementById('networkDetails').cloneNode(true);
+    modifyNetworkDetails.removeAttribute('id');
+    modifyNetworkDetails.querySelectorAll('[id]').forEach(el => el.id = 'modify_' + el.id);
+    document.getElementById('modifyNetworkDetails').appendChild(modifyNetworkDetails);
+
+    function updateNetworkDetails(isModify = false) {
+        const ipInput = isModify ? modifyTarget.address.split('/')[0] : document.getElementById('ipAddress').value.trim();
+        const prefix = parseInt(document.getElementById(isModify ? 'modifyPrefix' : 'sizeSlider').value);
+        const display = id => document.getElementById((isModify ? 'modify_' : '') + id);
+        const details = isModify ? modifyNetworkDetails : document.getElementById('networkDetails');
         
         // Update prefix labels
-        document.getElementById('sliderValue').innerText = '/' + prefix;
-        document.querySelectorAll('.current-prefix-display').forEach(el => el.innerText = '/' + prefix);
+        document.getElementById(isModify ? 'modifyPrefixValue' : 'sliderValue').innerText = '/' + prefix;
+        details.querySelectorAll('.current-prefix-display').forEach(el => el.innerText = '/' + prefix);
         
         // Calculate Usable Hosts
         let usableHosts = 0;
@@ -357,7 +547,7 @@
         } else {
             usableHosts = Math.pow(2, 32 - prefix) - 2;
         }
-        document.getElementById('usableHostsCount').innerText = usableHosts.toLocaleString();
+        display('usableHostsCount').innerText = usableHosts.toLocaleString();
 
         const ipRegex = /^(\d{1,3}\.){3}\d{1,3}$/;
         if (ipRegex.test(ipInput)) {
@@ -381,9 +571,9 @@
                 ].join('.');
 
                 // Update Display Fields
-                document.getElementById('networkAddressDisplay').innerText = intToIp(network);
-                document.getElementById('subnetMaskDisplay').innerText = intToIp(mask);
-                document.getElementById('wildcardMaskDisplay').innerText = intToIp(wildcard);
+                display('networkAddressDisplay').innerText = intToIp(network);
+                display('subnetMaskDisplay').innerText = intToIp(mask);
+                display('wildcardMaskDisplay').innerText = intToIp(wildcard);
                 
                 // IP Class
                 let ipClass = 'E';
@@ -391,29 +581,31 @@
                 else if (parts[0] <= 191) ipClass = 'B';
                 else if (parts[0] <= 223) ipClass = 'C';
                 else if (parts[0] <= 239) ipClass = 'D';
-                document.getElementById('ipClassDisplay').innerText = ipClass;
+                display('ipClassDisplay').innerText = ipClass;
 
                 // in-addr.arpa
                 const inAddr = parts.slice().reverse().join('.') + '.in-addr.arpa';
-                document.getElementById('inAddrArpaDisplay').innerText = inAddr;
+                display('inAddrArpaDisplay').innerText = inAddr;
                 
                 // IPv4 Mapped Address
                 const ipv4Mapped = '::ffff:' + ipInput;
-                document.getElementById('ipv4MappedDisplay').innerText = ipv4Mapped;
+                display('ipv4MappedDisplay').innerText = ipv4Mapped;
                 
                 // 6to4 Prefix
                 const hex = parts.map(p => p.toString(16).padStart(2, '0')).join('');
                 const sixToFour = `2002:${hex.slice(0, 4)}:${hex.slice(4, 8)}::/48`;
-                document.getElementById('sixToFourDisplay').innerText = sixToFour;
+                display('sixToFourDisplay').innerText = sixToFour;
 
                 // Update Hidden Inputs for Backend
-                document.getElementById('hiddenNetworkAddress').value = intToIp(network);
-                document.getElementById('hiddenSubnetMask').value = intToIp(mask);
-                document.getElementById('hiddenWildcardMask').value = intToIp(wildcard);
-                document.getElementById('hiddenIpClass').value = ipClass;
-                document.getElementById('hiddenInAddrArpa').value = inAddr;
-                document.getElementById('hiddenIpv4Mapped').value = ipv4Mapped;
-                document.getElementById('hiddenSixToFourPrefix').value = sixToFour;
+                if (!isModify) {
+                    document.getElementById('hiddenNetworkAddress').value = intToIp(network);
+                    document.getElementById('hiddenSubnetMask').value = intToIp(mask);
+                    document.getElementById('hiddenWildcardMask').value = intToIp(wildcard);
+                    document.getElementById('hiddenIpClass').value = ipClass;
+                    document.getElementById('hiddenInAddrArpa').value = inAddr;
+                    document.getElementById('hiddenIpv4Mapped').value = ipv4Mapped;
+                    document.getElementById('hiddenSixToFourPrefix').value = sixToFour;
+                }
 
                 let first, last;
                 if (prefix === 32) {
@@ -426,7 +618,7 @@
                     last = broadcast - 1;
                 }
 
-                document.getElementById('hostRangeDisplay').innerText = intToIp(first) + ' - ' + intToIp(last);
+                display('hostRangeDisplay').innerText = intToIp(first) + ' - ' + intToIp(last);
                 return;
             }
         }
@@ -434,11 +626,11 @@
         // Reset values if IP is invalid
         ['networkAddressDisplay', 'subnetMaskDisplay', 'wildcardMaskDisplay', 'ipClassDisplay', 
          'inAddrArpaDisplay', 'ipv4MappedDisplay', 'sixToFourDisplay', 'hostRangeDisplay'].forEach(id => {
-            const el = document.getElementById(id);
+            const el = display(id);
             if (el) el.innerText = '---';
         });
 
-        ['hiddenNetworkAddress', 'hiddenSubnetMask', 'hiddenWildcardMask', 'hiddenIpClass', 
+        if (!isModify) ['hiddenNetworkAddress', 'hiddenSubnetMask', 'hiddenWildcardMask', 'hiddenIpClass',
          'hiddenInAddrArpa', 'hiddenIpv4Mapped', 'hiddenSixToFourPrefix'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = '';
@@ -449,6 +641,7 @@
     document.getElementById('ipAddress').addEventListener('input', function() {
         this.classList.remove('is-invalid');
         updateNetworkDetails();
+        refreshGatewayOptions();
     });
 
     // Toggle Default Gateway visibility
@@ -459,20 +652,439 @@
         } else {
             gatewayGroup.classList.remove('d-none');
         }
+        setContainerLocationOptions(this.checked);
+        updateBackupGatewayControls();
+    });
+
+    const addIpModalEl = document.getElementById('addIpModal');
+    const modifyIpModalEl = document.getElementById('modifyIpModal');
+    const fhrpModalEl = document.getElementById('fhrpModal');
+    let fhrpSource = 'add';
+    let fhrpPendingFrom = null;
+
+    function showFhrpModal(source = 'add') {
+        fhrpSource = source;
+        if (source === 'modify') loadModifyBackupHosts();
+        fhrpPendingFrom = source === 'modify' ? modifyIpModalEl : addIpModalEl;
+        bootstrap.Modal.getOrCreateInstance(fhrpPendingFrom).hide();
+    }
+
+    function openFhrpAfterHide(sourceEl) {
+        if (fhrpPendingFrom !== sourceEl) return;
+        fhrpPendingFrom = null;
+        bootstrap.Modal.getOrCreateInstance(fhrpModalEl).show();
+    }
+
+    addIpModalEl.addEventListener('hidden.bs.modal', function() { openFhrpAfterHide(addIpModalEl); });
+    modifyIpModalEl.addEventListener('hidden.bs.modal', function() { openFhrpAfterHide(modifyIpModalEl); });
+
+    fhrpModalEl.addEventListener('hidden.bs.modal', function() {
+        bootstrap.Modal.getOrCreateInstance(fhrpSource === 'modify' ? modifyIpModalEl : addIpModalEl).show();
+    });
+
+    document.getElementById('fhrp').addEventListener('change', function() {
+        if (this.checked) showFhrpModal();
+        else clearBackupGateways();
+        updateBackupGatewayControls();
+    });
+
+    document.getElementById('openFhrpBtn').addEventListener('click', () => showFhrpModal('add'));
+    document.getElementById('modifyOpenFhrpBtn').addEventListener('click', () => showFhrpModal('modify'));
+    document.getElementById('modifyFhrp').addEventListener('change', function() {
+        if (this.checked) showFhrpModal('modify');
+        else clearBackupGateways();
+        updateBackupGatewayControls();
+    });
+
+    document.getElementById('addSviInput').addEventListener('change', function() {
+        this.classList.remove('is-invalid');
+        document.getElementById('addSviError').style.display = 'none';
     });
     
     // Initialize when modal is shown
     const addModal = document.getElementById('addIpModal');
     if (addModal) {
         addModal.addEventListener('shown.bs.modal', function() {
+            if (fhrpSource === 'modify') {
+                fhrpSource = 'add';
+                clearBackupGateways();
+            }
             updateNetworkDetails();
+            refreshGatewayOptions();
             // Ensure Gateway visibility matches checkbox state on open
             const isContainer = document.getElementById('networkContainer').checked;
             const gatewayGroup = document.getElementById('defaultGatewayGroup');
             if (isContainer) gatewayGroup.classList.add('d-none');
             else gatewayGroup.classList.remove('d-none');
+            setContainerLocationOptions(isContainer);
+            updateBackupGatewayControls();
         });
     }
+
+    // --- Default Gateway Picker (hosts within the Add dialog subnet) ---
+    const GATEWAY_MAX_HOSTS = 65536;
+    const GATEWAY_MAX_RESULTS = 50;
+    let gatewayHosts = [];
+    let gatewayActiveIndex = -1;
+
+    function ipToInt(ip) {
+        const parts = ip.split('.').map(Number);
+        return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+    }
+
+    function intToIpAddress(i) {
+        return [(i >>> 24) & 0xFF, (i >>> 16) & 0xFF, (i >>> 8) & 0xFF, i & 0xFF].join('.');
+    }
+
+    function getAddSubnetHostRange() {
+        const ipInput = document.getElementById('ipAddress').value.trim();
+        const prefix = parseInt(document.getElementById('sizeSlider').value);
+        if (!isValidIPv4(ipInput) || isNaN(prefix)) return null;
+        const mask = prefix === 0 ? 0 : (0xFFFFFFFF << (32 - prefix)) >>> 0;
+        const network = (ipToInt(ipInput) & mask) >>> 0;
+        const broadcast = (network | ~mask) >>> 0;
+        return prefix >= 31
+            ? { network: network, first: network, last: broadcast, prefix: prefix }
+            : { network: network, first: network + 1, last: broadcast - 1, prefix: prefix };
+    }
+
+    function isGatewayInRange(value) {
+        const range = getAddSubnetHostRange();
+        if (!range || !isValidIPv4(value)) return false;
+        const gateway = ipToInt(value);
+        return gateway >= range.first && gateway <= range.last;
+    }
+
+    function getModifySubnetHostRange() {
+        const [address, prefixText] = modifyTarget.address.split('/');
+        const prefix = Number(prefixText);
+        const range = ipv4Range(address + '/' + prefix);
+        if (!range) return null;
+        return prefix >= 31
+            ? { first: range.start, last: range.end }
+            : { first: range.start + 1, last: range.end - 1 };
+    }
+
+    function loadModifyBackupHosts() {
+        const range = getModifySubnetHostRange();
+        gatewayHosts = [];
+        if (range && range.last - range.first + 1 <= GATEWAY_MAX_HOSTS) {
+            for (let i = range.first; i <= range.last; i++) gatewayHosts.push(intToIpAddress(i));
+        }
+    }
+
+    function fuzzyScore(query, text) {
+        let score = 0, queryIndex = 0, run = 0, lastMatch = -2;
+        for (let i = 0; i < text.length && queryIndex < query.length; i++) {
+            if (text[i] === query[queryIndex]) {
+                run = lastMatch === i - 1 ? run + 1 : 0;
+                score += 1 + run * 2;
+                lastMatch = i;
+                queryIndex++;
+            }
+        }
+        if (queryIndex < query.length) return -1;
+        const substringAt = text.indexOf(query);
+        return substringAt !== -1 ? score + 100 - substringAt : score;
+    }
+
+    function getFuzzyMatches(query, hosts) {
+        if (!query) return hosts.slice(0, GATEWAY_MAX_RESULTS);
+        const scored = [];
+        hosts.forEach(host => {
+            const score = fuzzyScore(query, host);
+            if (score >= 0) scored.push({ host: host, score: score });
+        });
+        scored.sort((a, b) => b.score - a.score);
+        return scored.slice(0, GATEWAY_MAX_RESULTS).map(m => m.host);
+    }
+
+    function hideGatewayOptions() {
+        document.getElementById('gatewayOptions').classList.add('d-none');
+        document.getElementById('defaultGateway').setAttribute('aria-expanded', 'false');
+        gatewayActiveIndex = -1;
+    }
+
+    function selectGatewayOption(value) {
+        const input = document.getElementById('defaultGateway');
+        input.value = value;
+        input.classList.remove('is-invalid');
+        document.getElementById('defaultGatewayError').style.display = 'none';
+        hideGatewayOptions();
+    }
+
+    function renderGatewayOptions() {
+        const query = document.getElementById('defaultGateway').value.trim().toLowerCase();
+        const list = document.getElementById('gatewayOptions');
+        const matches = gatewayHosts.length === 0 ? [] : getFuzzyMatches(query, gatewayHosts);
+        list.innerHTML = '';
+        if (matches.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'gateway-option-empty';
+            empty.textContent = gatewayHosts.length === 0 ? '// NO HOSTS LISTED FOR THIS SUBNET //' : '// NO MATCHING HOSTS //';
+            list.appendChild(empty);
+            gatewayActiveIndex = -1;
+        } else {
+            matches.forEach((host, index) => {
+                const item = document.createElement('div');
+                item.className = 'gateway-option' + (index === 0 ? ' active' : '');
+                item.dataset.value = host;
+                item.textContent = host;
+                list.appendChild(item);
+            });
+            gatewayActiveIndex = 0;
+        }
+        list.classList.remove('d-none');
+        document.getElementById('defaultGateway').setAttribute('aria-expanded', 'true');
+    }
+
+    function refreshGatewayOptions() {
+        const input = document.getElementById('defaultGateway');
+        const hint = document.getElementById('gatewayHint');
+        const range = getAddSubnetHostRange();
+        gatewayHosts = [];
+        if (!range) {
+            hint.textContent = '// ENTER A VALID IP ADDRESS TO LIST SUBNET HOSTS //';
+        } else {
+            const hostCount = range.last - range.first + 1;
+            const cidr = intToIpAddress(range.network) + '/' + range.prefix;
+            if (hostCount > GATEWAY_MAX_HOSTS) {
+                hint.textContent = '// ' + cidr + ' IS TOO LARGE TO LIST - TYPE A HOST ADDRESS INSIDE IT //';
+            } else {
+                for (let i = range.first; i <= range.last; i++) gatewayHosts.push(intToIpAddress(i));
+                hint.textContent = '// ' + cidr + ' - ' + hostCount.toLocaleString() + ' HOSTS AVAILABLE //';
+            }
+            if (input.value && !isGatewayInRange(input.value.trim())) input.value = '';
+        }
+        input.classList.remove('is-invalid');
+        document.getElementById('defaultGatewayError').style.display = 'none';
+        hideGatewayOptions();
+        refreshBackupGateways();
+    }
+
+    const gatewayInput = document.getElementById('defaultGateway');
+    const gatewayOptionsList = document.getElementById('gatewayOptions');
+    gatewayInput.addEventListener('focus', renderGatewayOptions);
+    gatewayInput.addEventListener('input', function() {
+        this.classList.remove('is-invalid');
+        document.getElementById('defaultGatewayError').style.display = 'none';
+        renderGatewayOptions();
+    });
+    gatewayInput.addEventListener('blur', hideGatewayOptions);
+    gatewayInput.addEventListener('keydown', function(e) {
+        const isOpen = !gatewayOptionsList.classList.contains('d-none');
+        const items = gatewayOptionsList.querySelectorAll('.gateway-option');
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) { renderGatewayOptions(); return; }
+            if (!items.length) return;
+            items[gatewayActiveIndex].classList.remove('active');
+            gatewayActiveIndex = (gatewayActiveIndex + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+            items[gatewayActiveIndex].classList.add('active');
+            items[gatewayActiveIndex].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter' && isOpen) {
+            e.preventDefault();
+            if (items.length && gatewayActiveIndex >= 0) selectGatewayOption(items[gatewayActiveIndex].dataset.value);
+        } else if (e.key === 'Escape' && isOpen) {
+            e.stopPropagation();
+            hideGatewayOptions();
+        }
+    });
+    gatewayOptionsList.addEventListener('mousedown', function(e) {
+        const item = e.target.closest('.gateway-option');
+        if (!item) return;
+        e.preventDefault();
+        selectGatewayOption(item.dataset.value);
+    });
+
+    // --- Backup Gateways (shown when FHRP is checked, up to 5) ---
+    const BACKUP_GATEWAY_MAX = 5;
+
+    function getBackupInputs() {
+        return Array.from(document.querySelectorAll('#backupGatewayList .backup-gateway-input'));
+    }
+
+    function getBackupCandidates(exceptInput) {
+        const excluded = new Set();
+        const defaultValue = fhrpSource === 'modify' ? '' : document.getElementById('defaultGateway').value.trim();
+        if (defaultValue) excluded.add(defaultValue);
+        getBackupInputs().forEach(input => {
+            const value = input.value.trim();
+            if (input !== exceptInput && value) excluded.add(value);
+        });
+        return gatewayHosts.filter(host => !excluded.has(host));
+    }
+
+    function clearBackupError(input) {
+        const row = input.closest('.backup-gateway-row');
+        row.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+        row.querySelector('.backup-gateway-error').style.display = 'none';
+    }
+
+    function showBackupError(input, message) {
+        const error = input.closest('.backup-gateway-row').querySelector('.backup-gateway-error');
+        input.classList.add('is-invalid');
+        error.textContent = message;
+        error.style.display = 'block';
+    }
+
+    function hideBackupOptions(input) {
+        input.closest('.backup-gateway-row').querySelector('.gateway-options').classList.add('d-none');
+        input.setAttribute('aria-expanded', 'false');
+    }
+
+    function hideAllBackupOptions() {
+        getBackupInputs().forEach(input => hideBackupOptions(input));
+    }
+
+    function selectBackupOption(input, value) {
+        input.value = value;
+        clearBackupError(input);
+        hideBackupOptions(input);
+    }
+
+    function renderBackupOptions(input) {
+        const list = input.closest('.backup-gateway-row').querySelector('.gateway-options');
+        const candidates = getBackupCandidates(input);
+        const matches = getFuzzyMatches(input.value.trim().toLowerCase(), candidates);
+        list.innerHTML = '';
+        if (matches.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'gateway-option-empty';
+            empty.textContent = candidates.length === 0 ? '// NO HOSTS AVAILABLE //' : '// NO MATCHING HOSTS //';
+            list.appendChild(empty);
+        } else {
+            matches.forEach((host, index) => {
+                const item = document.createElement('div');
+                item.className = 'gateway-option' + (index === 0 ? ' active' : '');
+                item.dataset.value = host;
+                item.textContent = host;
+                list.appendChild(item);
+            });
+        }
+        list.classList.remove('d-none');
+        input.setAttribute('aria-expanded', 'true');
+    }
+
+    function updateBackupGatewayControls() {
+        const isModify = fhrpSource === 'modify';
+        const isContainer = !isModify && document.getElementById('networkContainer').checked;
+        const fhrpOn = isModify ? document.getElementById('modifyFhrp').checked : document.getElementById('fhrp').checked && !isContainer;
+        const inputs = getBackupInputs();
+        const addButton = document.getElementById('addBackupGatewayBtn');
+        inputs.forEach(input => input.disabled = !fhrpOn);
+        document.querySelectorAll('#backupGatewayList .backup-svi-input').forEach(input => input.disabled = !fhrpOn);
+        document.querySelectorAll('#backupGatewayList .backup-remove-btn').forEach(button => button.disabled = !fhrpOn);
+        addButton.classList.toggle('d-none', inputs.length >= BACKUP_GATEWAY_MAX);
+        addButton.textContent = '+ ADD BACKUP GATEWAY ' + (inputs.length + 1);
+        document.getElementById('openFhrpBtn').classList.toggle('d-none', !fhrpOn);
+        document.getElementById('modifyOpenFhrpBtn').classList.toggle('d-none', !fhrpOn);
+    }
+
+    function addBackupGatewayRow() {
+        const count = getBackupInputs().length;
+        if (count >= BACKUP_GATEWAY_MAX) return;
+        const row = document.createElement('div');
+        row.className = 'mb-3 backup-gateway-row';
+        row.innerHTML = '<div class="row g-2">'
+            + '<div class="col-7">'
+            + '<label class="form-label uppercase backup-gateway-label" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">Backup Gateway ' + (count + 1) + '</label>'
+            + '<div class="position-relative">'
+            + '<input type="text" class="form-control backup-gateway-input" name="backup_gateway" placeholder="Search hosts in subnet..." autocomplete="off" role="combobox" aria-expanded="false">'
+            + '<div class="gateway-options d-none" role="listbox"></div>'
+            + '</div>'
+            + '</div>'
+            + '<div class="col-5">'
+            + '<label class="form-label uppercase" style="color: var(--cp-blue); font-weight: 600; letter-spacing: 1px;">SVI</label>'
+            + '<select class="form-select form-control backup-svi-input" name="backup_svi">' + document.getElementById('sviOptionsTemplate').innerHTML + '</select>'
+            + '</div>'
+            + '</div>'
+            + '<button type="button" class="btn btn-danger-cyber backup-remove-btn mt-2" style="padding: 4px 12px; clip-path: none;">REMOVE GATEWAY</button>'
+            + '<div class="invalid-feedback backup-gateway-error" style="display: none;"></div>';
+        document.getElementById('backupGatewayList').appendChild(row);
+        updateBackupGatewayControls();
+        row.querySelector('.backup-gateway-input').focus();
+    }
+
+    function clearBackupGateways() {
+        document.getElementById('backupGatewayList').innerHTML = '';
+        updateBackupGatewayControls();
+    }
+
+    function removeBackupGateway(row) {
+        row.remove();
+        document.querySelectorAll('#backupGatewayList .backup-gateway-row').forEach((item, index) => {
+            item.querySelector('.backup-gateway-label').textContent = 'Backup Gateway ' + (index + 1);
+        });
+        updateBackupGatewayControls();
+    }
+
+    function refreshBackupGateways() {
+        const range = getAddSubnetHostRange();
+        if (range) {
+            getBackupInputs().forEach(input => {
+                const value = input.value.trim();
+                if (value && !isGatewayInRange(value)) input.value = '';
+                clearBackupError(input);
+            });
+        }
+        hideAllBackupOptions();
+    }
+
+    document.getElementById('addBackupGatewayBtn').addEventListener('click', addBackupGatewayRow);
+    const backupGatewayList = document.getElementById('backupGatewayList');
+    backupGatewayList.addEventListener('click', function(e) {
+        const removeButton = e.target.closest('.backup-remove-btn');
+        if (!removeButton || removeButton.disabled) return;
+        removeBackupGateway(removeButton.closest('.backup-gateway-row'));
+    });
+    backupGatewayList.addEventListener('focusin', function(e) {
+        if (e.target.classList.contains('backup-gateway-input')) renderBackupOptions(e.target);
+    });
+    backupGatewayList.addEventListener('input', function(e) {
+        if (e.target.classList.contains('backup-svi-input')) {
+            clearBackupError(e.target);
+            return;
+        }
+        if (!e.target.classList.contains('backup-gateway-input')) return;
+        clearBackupError(e.target);
+        renderBackupOptions(e.target);
+    });
+    backupGatewayList.addEventListener('focusout', function(e) {
+        if (e.target.classList.contains('backup-gateway-input')) hideBackupOptions(e.target);
+    });
+    backupGatewayList.addEventListener('keydown', function(e) {
+        if (!e.target.classList.contains('backup-gateway-input')) return;
+        const input = e.target;
+        const list = input.closest('.backup-gateway-row').querySelector('.gateway-options');
+        const isOpen = !list.classList.contains('d-none');
+        const items = list.querySelectorAll('.gateway-option');
+        const activeIndex = Array.from(items).findIndex(item => item.classList.contains('active'));
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) { renderBackupOptions(input); return; }
+            if (!items.length) return;
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            const nextIndex = activeIndex < 0
+                ? (step > 0 ? 0 : items.length - 1)
+                : (activeIndex + step + items.length) % items.length;
+            if (activeIndex >= 0) items[activeIndex].classList.remove('active');
+            items[nextIndex].classList.add('active');
+            items[nextIndex].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter' && isOpen) {
+            e.preventDefault();
+            if (activeIndex >= 0) selectBackupOption(input, items[activeIndex].dataset.value);
+        } else if (e.key === 'Escape' && isOpen) {
+            e.stopPropagation();
+            hideBackupOptions(input);
+        }
+    });
+    backupGatewayList.addEventListener('mousedown', function(e) {
+        const item = e.target.closest('.gateway-option');
+        if (!item) return;
+        e.preventDefault();
+        selectBackupOption(item.closest('.backup-gateway-row').querySelector('.backup-gateway-input'), item.dataset.value);
+    });
 
     // --- Draggable & Resizable Modal Logic ---
     (function() {
@@ -581,6 +1193,156 @@
         }
     });
 
+    // --- Cyberpunk notification popup ---
+    const ipamNotice = document.getElementById('ipamNotice');
+    const ipamNoticeBox = document.getElementById('ipamNoticeBox');
+    let ipamNoticeOnClose = null;
+    function showIpamNotice(message, isError, onClose) {
+        document.getElementById('ipamNoticeTitle').textContent = isError ? '// SYSTEM ALERT: OPERATION FAILED //' : '// SYSTEM NOTIFICATION //';
+        document.getElementById('ipamNoticeMessage').textContent = message || '';
+        ipamNoticeBox.classList.toggle('is-error', !!isError);
+        ipamNoticeOnClose = onClose || null;
+        ipamNotice.classList.remove('d-none');
+        document.getElementById('ipamNoticeClose').focus();
+    }
+    function closeIpamNotice() {
+        if (ipamNotice.classList.contains('d-none')) return;
+        ipamNotice.classList.add('d-none');
+        const callback = ipamNoticeOnClose;
+        ipamNoticeOnClose = null;
+        if (callback) callback();
+    }
+    document.getElementById('ipamNoticeClose').addEventListener('click', closeIpamNotice);
+    ipamNotice.addEventListener('click', function(e) { if (e.target === ipamNotice) closeIpamNotice(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeIpamNotice(); });
+
+    // --- Modify selected item ---
+    let modifyTarget = null;
+    const modifyForm = document.getElementById('modifyIpForm');
+    const modifyError = document.getElementById('modifyError');
+    function ipv4Range(cidr) {
+        const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(cidr);
+        if (!match) return null;
+        const octets = match.slice(1, 5).map(Number);
+        const prefix = Number(match[5]);
+        if (octets.some(octet => octet > 255) || prefix > 32) return null;
+        const address = octets.reduce((value, octet) => value * 256 + octet, 0);
+        const size = 2 ** (32 - prefix);
+        const start = Math.floor(address / size) * size;
+        return { start: start, end: start + size - 1 };
+    }
+
+    function openModifyDialog(address, kind, comments, tags, location, svi) {
+        modifyTarget = { address: address, kind: kind };
+        document.getElementById('modifyAddress').textContent = modifyTarget.address;
+        document.getElementById('modifyComments').value = comments;
+        document.getElementById('modifyTags').value = tags;
+        document.getElementById('modifySubnetType').value = '';
+        const isIp = modifyTarget.kind === 'ip';
+        const isContainer = modifyTarget.kind === 'container';
+        document.getElementById('modifyNetworkFields').classList.toggle('d-none', isIp || isContainer);
+        document.getElementById('modifyLocation').disabled = isIp || isContainer;
+        document.getElementById('modifySvi').disabled = isIp || isContainer;
+        setLocationOption('modifyLocation', 'modifyNewPhysicalLocationGroup', location);
+        setLocationOption('modifySvi', 'modifyNewSviLocationGroup', svi);
+        fhrpSource = 'modify';
+        const isSubnet = modifyTarget.kind === 'subnet';
+        document.getElementById('modifyFhrpGroup').classList.toggle('d-none', !isSubnet);
+        document.getElementById('modifyFhrp').checked = false;
+        document.getElementById('modifyFhrp').disabled = !isSubnet;
+        clearBackupGateways();
+        const prefix = document.getElementById('modifyPrefix');
+        document.getElementById('modifyPrefixGroup').classList.toggle('d-none', !isContainer);
+        prefix.disabled = !isContainer;
+        prefix.required = isContainer;
+        prefix.value = isContainer ? modifyTarget.address.split('/')[1] : '';
+        if (isContainer) updateNetworkDetails(true);
+        document.getElementById('modifyIpModalLabel').textContent = '// MODIFY ' + (isIp ? 'IP ADDRESS' : modifyTarget.kind === 'container' ? 'NETWORK CONTAINER' : 'SUBNET') + ' //';
+        modifyError.hidden = true;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modifyIpModal')).show();
+    }
+
+    document.getElementById('modifyBtn').addEventListener('click', function() {
+        const selected = document.querySelectorAll('#ipamTableBody .row-checkbox:checked');
+        if (selected.length !== 1) return;
+        const row = selected[0].closest('tr');
+        openModifyDialog(selected[0].value, row.dataset.kind, row.dataset.comments, row.dataset.tags, row.dataset.location, row.dataset.svi);
+    });
+
+    const editParentBtn = document.getElementById('editParentBtn');
+    if (editParentBtn) {
+        editParentBtn.addEventListener('click', function() {
+            const data = this.dataset;
+            openModifyDialog(data.address, data.kind, data.comments, data.tags, data.location, data.svi);
+        });
+    }
+
+    modifyForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        if (!modifyTarget) return;
+        const saveButton = document.getElementById('modifySaveBtn');
+        const target = modifyTarget;
+        const path = target.kind === 'ip'
+            ? window.location.pathname.replace(/\/$/, '') + '/' + encodeURIComponent(target.address)
+            : '/IPAM/' + target.address.split('/').map(encodeURIComponent).join('/');
+        saveButton.disabled = true;
+        modifyError.hidden = true;
+        try {
+            if (target.kind === 'container') {
+                const prefix = document.getElementById('modifyPrefix').value;
+                if (prefix !== target.address.split('/')[1]) {
+                    const proposed = ipv4Range(target.address.split('/')[0] + '/' + prefix);
+                    if (!proposed) throw new Error('Invalid prefix size.');
+                    const listResponse = await fetch('/IPAM');
+                    if (!listResponse.ok) throw new Error('Unable to check network container overlaps.');
+                    const page = new DOMParser().parseFromString(await listResponse.text(), 'text/html');
+                    const table = page.querySelector('#ipamTableBody');
+                    if (!table) throw new Error('Unable to check network container overlaps.');
+                    const containers = table.querySelectorAll('tr[data-kind="container"] .row-checkbox');
+                    if (!Array.from(containers).some(item => item.value === target.address)) {
+                        throw new Error('Unable to find this container while checking overlaps.');
+                    }
+                    for (const container of containers) {
+                        if (container.value === target.address) continue;
+                        const existing = ipv4Range(container.value);
+                        if (!existing) throw new Error('Unable to check network container overlaps.');
+                        if (proposed.start <= existing.end && existing.start <= proposed.end) {
+                            throw new Error('Prefix overlaps network container ' + container.value + '. Adjust that network container before saving.');
+                        }
+                    }
+                }
+            }
+            const body = new URLSearchParams(new FormData(modifyForm));
+            if (target.kind === 'subnet' && document.getElementById('modifyFhrp').checked) {
+                const range = getModifySubnetHostRange();
+                const usedGateways = new Set();
+                for (const row of document.querySelectorAll('#backupGatewayList .backup-gateway-row')) {
+                    const gateway = row.querySelector('.backup-gateway-input').value.trim();
+                    const svi = row.querySelector('.backup-svi-input').value.trim();
+                    if (!gateway || !svi) throw new Error('Each backup gateway needs a gateway address and SVI.');
+                    if (!isValidIPv4(gateway) || ipToInt(gateway) < range.first || ipToInt(gateway) > range.last) throw new Error('Backup gateway ' + gateway + ' is not a host in ' + target.address + '.');
+                    if (usedGateways.has(gateway)) throw new Error('Backup gateway ' + gateway + ' is repeated.');
+                    usedGateways.add(gateway);
+                    body.append('backup_gateway', gateway);
+                    body.append('backup_svi', svi);
+                }
+            }
+            const response = await fetch(path, { method: 'PUT', body: body });
+            const result = await response.json().catch(() => ({ status: 'error', message: 'Update failed (HTTP ' + response.status + ').' }));
+            if (!response.ok || result.status !== 'success') {
+                showIpamNotice(result.message || 'Update failed (HTTP ' + response.status + ').', true);
+                return;
+            }
+            bootstrap.Modal.getInstance(document.getElementById('modifyIpModal')).hide();
+            showIpamNotice(result.message || 'Update saved.', false, () => window.location.reload());
+        } catch (error) {
+            modifyError.textContent = error.message || 'Unable to update this item.';
+            modifyError.hidden = false;
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
     // --- Table Sorting Logic ---
     let currentSortCol = -1;
     let sortAsc = true;
@@ -648,6 +1410,69 @@
         }
         ipInputField.classList.remove('is-invalid');
 
+        const gatewayInputField = document.getElementById('defaultGateway');
+        const gatewayError = document.getElementById('defaultGatewayError');
+        const gatewayValue = gatewayInputField.value.trim();
+        const sviInputField = document.getElementById('addSviInput');
+        const sviError = document.getElementById('addSviError');
+        const sviValue = sviInputField.value.trim();
+        const isContainer = document.getElementById('networkContainer').checked;
+        sviInputField.classList.remove('is-invalid');
+        sviError.style.display = 'none';
+        if (!isContainer && !gatewayValue) {
+            gatewayInputField.classList.add('is-invalid');
+            gatewayError.textContent = '// DEFAULT GATEWAY IS REQUIRED //';
+            gatewayError.style.display = 'block';
+            gatewayInputField.focus();
+            return;
+        }
+        if (!isContainer && gatewayValue && !isGatewayInRange(gatewayValue)) {
+            gatewayInputField.classList.add('is-invalid');
+            gatewayError.textContent = '// DEFAULT GATEWAY MUST BE A HOST IN THE SELECTED SUBNET //';
+            gatewayError.style.display = 'block';
+            gatewayInputField.focus();
+            return;
+        }
+        gatewayInputField.classList.remove('is-invalid');
+        gatewayError.style.display = 'none';
+        if (!isContainer && !sviValue) {
+            sviInputField.classList.add('is-invalid');
+            sviError.textContent = '// SVI IS REQUIRED //';
+            sviError.style.display = 'block';
+            sviInputField.focus();
+            return;
+        }
+
+        const backupRows = isContainer ? [] : Array.from(document.querySelectorAll('#backupGatewayList .backup-gateway-row'));
+        const usedGateways = new Set([gatewayValue]);
+        backupRows.forEach(row => clearBackupError(row.querySelector('.backup-gateway-input')));
+        for (const row of backupRows) {
+            const input = row.querySelector('.backup-gateway-input');
+            const backupSviInput = row.querySelector('.backup-svi-input');
+            const backupValue = input.value.trim();
+            if (!backupValue) {
+                showBackupError(input, '// BACKUP GATEWAY IS REQUIRED //');
+                showFhrpModal();
+                return;
+            }
+            if (!isGatewayInRange(backupValue)) {
+                showBackupError(input, '// BACKUP GATEWAY MUST BE A HOST IN THE SELECTED SUBNET //');
+                showFhrpModal();
+                return;
+            }
+            if (usedGateways.has(backupValue)) {
+                showBackupError(input, '// BACKUP GATEWAY MUST NOT REPEAT ANOTHER GATEWAY //');
+                showFhrpModal();
+                return;
+            }
+            if (!backupSviInput.value.trim()) {
+                showBackupError(backupSviInput, '// BACKUP SVI IS REQUIRED //');
+                showFhrpModal();
+                return;
+            }
+            usedGateways.add(backupValue);
+        }
+
         const formData = new FormData(this);
         
         fetch('/IPAM', {
@@ -658,9 +1483,7 @@
         .then(result => {
             if (result.status === 'error') {
                 // Backend rejected the request (e.g. failed validation)
-                ipInputField.classList.add('is-invalid');
-                ipAddressError.textContent = result.message || '// INVALID IP ADDRESS FORMAT //';
-                ipAddressError.style.display = 'block';
+                showIpamNotice(result.message || 'DATA UPLOAD FAILED', true);
                 return;
             }
             console.log('Success:', result);
@@ -672,15 +1495,16 @@
             // Reset form
             this.reset();
             updateNetworkDetails();
+            refreshGatewayOptions();
+            clearBackupGateways();
             document.getElementById('newPhysicalLocationGroup').classList.add('d-none');
-            document.getElementById('newSviLocationGroup').classList.add('d-none');
             document.getElementById('defaultGatewayGroup').classList.remove('d-none');
             
-            // Visual feedback could be added here
+            showIpamNotice(result.message || 'NODE REGISTERED', false, () => window.location.reload());
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('CRITICAL SYSTEM ERROR: DATA UPLOAD FAILED');
+            showIpamNotice('CRITICAL SYSTEM ERROR: DATA UPLOAD FAILED', true);
         });
     });
   </script>
