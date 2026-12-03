@@ -20,4 +20,4 @@ XlsxWriter
 pandas
 mac-vendor-lookup
 tornado
-
+pytest
